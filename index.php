@@ -7,6 +7,11 @@ if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
     exit;
 }
 
+if (isset($_SESSION['role']) && $_SESSION['role'] != 'user') {
+    header("Location: ./login/");
+    exit;
+}
+
 include './config.php';
 $query = new Database();
 
@@ -64,7 +69,7 @@ $query = new Database();
 <body>
 
     <div class="container">
-        <?php echo "<h1>Hello, {$_SESSION['username']}!</h1>"; ?>
+        <?php echo "<h1>Hello, {$_SESSION['role']}!</h1>"; ?>
         <a href="./logout/" class="logout">Logout</a>
     </div>
 
