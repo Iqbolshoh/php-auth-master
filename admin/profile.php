@@ -27,6 +27,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             exit;
         }
 
+        if (mb_strlen($first_name) > 30 || mb_strlen($last_name) > 30) {
+            echo json_encode(['status' => 'error', 'title' => 'Name', 'message' => 'First and last name must be at most 30 characters!']);
+            exit;
+        }
+
         $data = [
             'first_name' => $first_name,
             'last_name' => $last_name,
@@ -49,18 +54,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         if (isset($_FILES['profile_picture']) && $_FILES['profile_picture']['error'] === UPLOAD_ERR_OK) {
-            $encrypted_name = md5(bin2hex(random_bytes(32)) . '_' . date('Ymd_His') . '_' . uniqid('', true)) . '.' . pathinfo($_FILES['profile_picture']['name'], PATHINFO_EXTENSION);
-            $targetFile = "../src/images/profile_picture/";
-
-            $filePath = $targetFile . $user['profile_picture'];
-            if (file_exists($filePath) && $user['profile_picture'] != 'default.png') {
-                unlink($filePath);
+            $stored = store_profile_picture($_FILES['profile_picture'], $user['profile_picture']);
+            if (!$stored['ok']) {
+                echo json_encode(['status' => 'error', 'title' => 'Image', 'message' => $stored['message']]);
+                exit;
             }
-
-            if (move_uploaded_file($_FILES['profile_picture']['tmp_name'], $targetFile . $encrypted_name)) {
-                $data['profile_picture'] = $encrypted_name;
-                $_SESSION['user']['profile_picture'] = $encrypted_name;
-            }
+            $data['profile_picture'] = $stored['name'];
+                $_SESSION['user']['profile_picture'] = $stored['name'];
         }
 
         $update = $query->update("users", $data, "id = ?", [$_SESSION['user']['id']]);
@@ -90,7 +90,7 @@ $query->generate_csrf_token();
             </div>
             <div class="card-body">
                 <div class="text-center mb-4">
-                    <img src="<?= SITE_PATH . "/src/images/profile_picture/" . $user['profile_picture']; ?>"
+                    <img src="<?= SITE_PATH . "/src/images/profile_picture/" . htmlspecialchars($user['profile_picture']); ?>"
                         alt="Profile Picture" class="rounded-circle border border-3 border-dark shadow-sm" width="140"
                         height="140" style="object-fit: cover; transition: 0.3s;"
                         onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">

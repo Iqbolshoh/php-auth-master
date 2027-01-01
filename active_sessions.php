@@ -19,7 +19,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     header('Content-Type: application/json');
 
     if ($_POST['action'] === 'edit' && isset($_POST['device_name'])) {
-        $device_name = trim($_POST['device_name']);
+        $device_name = mb_substr(trim($_POST['device_name']), 0, 255);
         if (empty($device_name)) {
             echo json_encode(['status' => 'error', 'message' => 'Device name cannot be empty!']);
             exit;
