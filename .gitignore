@@ -1,0 +1,12 @@
+# Uploaded profile pictures (keep the default and the seeded admin photo)
+/src/images/profile_picture/*
+!/src/images/profile_picture/default.png
+!/src/images/profile_picture/790d5772254c72bf5c01d43920d8e6a6.jpeg
+
+# Local environment / editors / OS
+.env
+.idea/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
