@@ -58,39 +58,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         $user = $query->select('users', '*', 'username = ?', [$username])[0] ?? null;
         if (!empty($user) && password_verify($password, $user['password'])) {
-            unset($user['password']);
-            $_SESSION['loggedin'] = true;
-            $_SESSION['user'] = $user;
-
-            $cookies = [
-                'username' => $username,
-                'session_token' => session_id()
-            ];
-
-            foreach ($cookies as $name => $value) {
-                setcookie($name, $value, [
-                    'expires' => time() + (86400 * 30),
-                    'path' => '/',
-                    'secure' => true,
-                    'httponly' => true,
-                    'samesite' => 'Strict'
-                ]);
-            }
-
             $query->delete('failed_attempts', 'ip_address = ?', [$ip_address]);
-
-            $query->insert('active_sessions', [
-                'user_id' => $_SESSION['user']['id'],
-                'device_name' => get_device_name(),
-                'ip_address' => get_ip(),
-                'last_activity' => date('Y-m-d H:i:s'),
-                'session_token' => session_id()
-            ]);
+            $query->start_user_session($user);
 
             echo json_encode(['status' => 'success', 'redirect' => SITE_PATH . ROLES[$_SESSION['user']['role']]]);
         } else {
             if ($failed) {
-                $query->update('failed_attempts', ['attempts' => $failed['attempts'] + 1, 'last_attempt' => date('Y-m-d H:i:s')], 'ip_address = ?', [$ip_address]);
+                // After the lockout window has passed, counting starts again from 1
+                $attempts = (time() - $last_attempt_time) < $lockout_time ? $failed['attempts'] + 1 : 1;
+                $query->update('failed_attempts', ['attempts' => $attempts, 'last_attempt' => date('Y-m-d H:i:s')], 'ip_address = ?', [$ip_address]);
             } else {
                 $query->insert('failed_attempts', ['ip_address' => $ip_address, 'attempts' => 1, 'last_attempt' => date('Y-m-d H:i:s')]);
             }
@@ -109,18 +85,18 @@ $query->generate_csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Account Login Page">
-    <meta name="keywords" content="iqbolshoh, iqbolshoh_777, iqbolshoh_dev, iqbolshoh.uz, <?= $_SERVER['HTTP_HOST'] ?>">
+    <meta name="keywords" content="iqbolshoh, iqbolshoh_dev, iqbolshoh.uz, <?= SITE_HOST ?>">
     <meta name="author" content="iqbolshoh.uz">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#ffffff">
 
     <!-- Open Graph (OG) tags -->
-    <meta property="og:title" content="Signup">
+    <meta property="og:title" content="Login">
     <meta property="og:description" content="Account Login Page">
     <meta property="og:image" content="<?= SITE_PATH ?>/src/images/logo.svg">
     <meta property="og:url" content="<?= SITE_PATH ?>">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="<?= $_SERVER['HTTP_HOST'] ?>">
+    <meta property="og:site_name" content="<?= SITE_HOST ?>">
 
     <title>Login</title>
     <link rel="icon" href="<?= SITE_PATH . "/favicon.ico" ?>" type="image/x-icon">

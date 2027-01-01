@@ -4,23 +4,17 @@ session_start();
 include '../config.php';
 $query = new Database();
 
-$query->delete('active_sessions', 'session_token = ?', [session_id()], 's');
+$query->delete('active_sessions', 'session_token = ?', [session_id()]);
 
 session_unset();
 $_SESSION = [];
 session_destroy();
 session_write_close();
 
-$cookies = ['username', 'session_token'];
-foreach ($cookies as $cookie) {
+// 'username' is cleared too for cookies set by older versions
+foreach (['session_token', 'username'] as $cookie) {
     if (isset($_COOKIE[$cookie])) {
-        setcookie($cookie, '', [
-            'expires' => time() - 3600,
-            'path' => '/',
-            'secure' => true,
-            'httponly' => true,
-            'samesite' => 'Strict'
-        ]);
+        set_auth_cookie($cookie, '', time() - 3600);
     }
 }
 

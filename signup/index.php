@@ -29,7 +29,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             exit;
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (mb_strlen($first_name) > 30 || mb_strlen($last_name) > 30) {
+            echo json_encode(['status' => 'error', 'title' => 'Name', 'message' => 'First and last name must be at most 30 characters!']);
+            exit;
+        }
+
+        if (strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             echo json_encode(['status' => 'error', 'title' => 'Email', 'message' => 'Invalid email format!']);
             exit;
         }
@@ -82,32 +87,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $user = $query->select('users', '*', 'username = ?', [$username])[0] ?? null;
 
         if (!empty($user)) {
-            unset($user['password']);
-            $_SESSION['loggedin'] = true;
-            $_SESSION['user'] = $user;
-
-            $cookies = [
-                'username' => $username,
-                'session_token' => session_id()
-            ];
-
-            foreach ($cookies as $name => $value) {
-                setcookie($name, $value, [
-                    'expires' => time() + (86400 * 30),
-                    'path' => '/',
-                    'secure' => true,
-                    'httponly' => true,
-                    'samesite' => 'Strict'
-                ]);
-            }
-
-            $query->insert('active_sessions', [
-                'user_id' => $_SESSION['user']['id'],
-                'device_name' => get_device_name(),
-                'ip_address' => get_ip(),
-                'last_activity' => date('Y-m-d H:i:s'),
-                'session_token' => session_id()
-            ]);
+            $query->start_user_session($user);
 
             echo json_encode(['status' => 'success', 'redirect' => SITE_PATH . ROLES[$_SESSION['user']['role']]]);
         } else {
@@ -126,7 +106,7 @@ $query->generate_csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Sign Up Page for Registration">
-    <meta name="keywords" content="iqbolshoh, iqbolshoh_777, iqbolshoh_dev, iqbolshoh.uz, <?= $_SERVER['HTTP_HOST'] ?>">
+    <meta name="keywords" content="iqbolshoh, iqbolshoh_dev, iqbolshoh.uz, <?= SITE_HOST ?>">
     <meta name="author" content="iqbolshoh.uz">
     <meta name="robots" content="index, follow">
     <meta name="theme-color" content="#ffffff">
@@ -137,7 +117,7 @@ $query->generate_csrf_token();
     <meta property="og:image" content="<?= SITE_PATH ?>/src/images/logo.svg">
     <meta property="og:url" content="<?= SITE_PATH ?>">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="<?= $_SERVER['HTTP_HOST'] ?>">
+    <meta property="og:site_name" content="<?= SITE_HOST ?>">
 
     <title>Sign Up</title>
     <link rel="icon" href="<?= SITE_PATH . "/favicon.ico" ?>" type="image/x-icon">

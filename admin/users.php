@@ -37,7 +37,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             exit;
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (!isset(ROLES[$role])) {
+            echo json_encode(['status' => 'error', 'title' => 'Role', 'message' => 'Unknown role!']);
+            exit;
+        }
+
+        if (mb_strlen($first_name) > 30 || mb_strlen($last_name) > 30) {
+            echo json_encode(['status' => 'error', 'title' => 'Name', 'message' => 'First and last name must be at most 30 characters!']);
+            exit;
+        }
+
+        if (strlen($email) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             echo json_encode(['status' => 'error', 'title' => 'Email', 'message' => 'Invalid email format!']);
             exit;
         }
@@ -92,11 +102,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
         exit;
     } elseif ($_POST['action'] === 'edit') {
+        if (empty($user)) {
+            echo json_encode(['status' => 'error', 'title' => 'Error!', 'message' => 'User not found!']);
+            exit;
+        }
         $first_name = trim($_POST['first_name']);
         $last_name = trim($_POST['last_name']);
 
         if (empty($first_name) || empty($last_name)) {
             echo json_encode(['status' => 'error', 'title' => 'Validation Error', 'message' => 'All fields are required!']);
+            exit;
+        }
+
+        if (mb_strlen($first_name) > 30 || mb_strlen($last_name) > 30) {
+            echo json_encode(['status' => 'error', 'title' => 'Name', 'message' => 'First and last name must be at most 30 characters!']);
             exit;
         }
 
@@ -122,17 +141,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
 
         if (isset($_FILES['profile_picture']) && $_FILES['profile_picture']['error'] === UPLOAD_ERR_OK) {
-            $encrypted_name = md5(bin2hex(random_bytes(32)) . '_' . date('Ymd_His') . '_' . uniqid('', true)) . '.' . pathinfo($_FILES['profile_picture']['name'], PATHINFO_EXTENSION);
-            $targetFile = "../src/images/profile_picture/";
-
-            $filePath = $targetFile . $user['profile_picture'];
-            if (file_exists($filePath) && $user['profile_picture'] != 'default.png') {
-                unlink($filePath);
+            $stored = store_profile_picture($_FILES['profile_picture'], $user['profile_picture']);
+            if (!$stored['ok']) {
+                echo json_encode(['status' => 'error', 'title' => 'Image', 'message' => $stored['message']]);
+                exit;
             }
-
-            if (move_uploaded_file($_FILES['profile_picture']['tmp_name'], $targetFile . $encrypted_name)) {
-                $data['profile_picture'] = $encrypted_name;
-            }
+            $data['profile_picture'] = $stored['name'];
         }
 
         $update = $query->update("users", $data, "id = ?", [$user_id]);
@@ -145,8 +159,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     } elseif ($_POST['action'] === 'delete') {
         if (isset($_POST['delete_id'])) {
-            $delete_id = $_POST['delete_id'];
-            $query->delete("users", "id = ?", [$delete_id]);
+            $delete_id = (int) $_POST['delete_id'];
+            // An admin cannot delete their own account from here
+            if ($delete_id !== (int) $_SESSION['user']['id']) {
+                $victim = $query->select('users', 'profile_picture', 'id = ?', [$delete_id])[0] ?? null;
+                if ($victim && $query->delete("users", "id = ?", [$delete_id])) {
+                    $picture = AVATAR_DIR . basename($victim['profile_picture']);
+                    if ($victim['profile_picture'] !== 'default.png' && is_file($picture)) {
+                        unlink($picture);
+                    }
+                }
+            }
             header("Location: ./users.php");
             exit;
         }
@@ -168,7 +191,7 @@ $query->generate_csrf_token();
                 <div class="card-body">
 
                     <div class="text-center mb-4">
-                        <img src="<?= SITE_PATH . "/src/images/profile_picture/" . $user['profile_picture']; ?>"
+                        <img src="<?= SITE_PATH . "/src/images/profile_picture/" . htmlspecialchars($user['profile_picture']); ?>"
                             alt="Profile Picture" class="rounded-circle border border-3 border-dark shadow-sm" width="140"
                             height="140" style="object-fit: cover; transition: 0.3s;"
                             onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
@@ -637,16 +660,17 @@ $query->generate_csrf_token();
                     });
 
                     if (data.status === 'success') {
+                        const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
                         let newRow = `
                     <tr>
-                        <td>${data.user.id}</td>
-                        <td>${data.user.first_name} ${data.user.last_name}</td>
-                        <td>${data.user.username}</td>
+                        <td>${esc(data.user.id)}</td>
+                        <td>${esc(data.user.first_name)} ${esc(data.user.last_name)}</td>
+                        <td>${esc(data.user.username)}</td>
                         <td class="text-center">
-                            <span class="badge bg-info text-dark">${data.user.role}</span>
+                            <span class="badge bg-info text-dark">${esc(data.user.role)}</span>
                         </td>
                         <td>
-                            <a href="users.php?id=${data.user.id}" class="btn btn-warning btn-sm">Details</a>
+                            <a href="users.php?id=${esc(data.user.id)}" class="btn btn-warning btn-sm">Details</a>
                         </td>
                     </tr>`;
 
