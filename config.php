@@ -51,6 +51,8 @@ class Database
                     PDO::ATTR_EMULATE_PREPARES => false,
                 ]
             );
+            // Keep MySQL's CURRENT_TIMESTAMP in the same zone as PHP's date()
+            $this->conn->exec("SET time_zone = '" . date('P') . "'");
         } catch (PDOException $e) {
             error_log("Database connection error: " . $e->getMessage());
             http_response_code(500);
